@@ -14,7 +14,7 @@ class BuildSmbclient: BaseBuild {
         super.init(library: .libsmbclient)
     }
 
-    override func wafPath() -> String {
+    func wafPath() -> String {
         "buildtools/bin/waf"
     }
 
@@ -24,7 +24,7 @@ class BuildSmbclient: BaseBuild {
         return cFlags
     }
 
-    override func environment(platform: PlatformType, arch: ArchType) -> [String: String] {
+        override func environment(platform: PlatformType, arch: ArchType) -> [String: String] {
         var env = super.environment(platform: platform, arch: arch)
         env["PATH"]? += (":" + (URL.currentDirectory + "../Plugins/BuildFFmpeg/\(library.rawValue)/bin").path + ":" + (directoryURL + "buildtools/bin").path)
         env["PYTHONHASHSEED"] = "1"
@@ -32,13 +32,14 @@ class BuildSmbclient: BaseBuild {
         return env
     }
 
-    override func wafBuildArg() -> [String] {
+    func wafBuildArg() -> [String] {
         ["--targets=smbclient"]
     }
 
-    override func wafInstallArg() -> [String] {
+    func wafInstallArg() -> [String] {
         ["--targets=smbclient"]
     }
+
 
     override func build(platform: PlatformType, arch: ArchType, buildURL: URL) throws {
         try super.build(platform: platform, arch: arch, buildURL: buildURL)
@@ -46,42 +47,41 @@ class BuildSmbclient: BaseBuild {
     }
 
     override func arguments(platform: PlatformType, arch: ArchType) -> [String] {
-        var arg =
-            [
-                "--without-cluster-support",
-                "--disable-rpath",
-                "--without-ldap",
-                "--without-pam",
-                "--enable-fhs",
-                "--without-winbind",
-                "--without-ads",
-                "--disable-avahi",
-                "--disable-cups",
-                "--without-gettext",
-                "--without-ad-dc",
-                "--without-acl-support",
-                "--without-utmp",
-                "--disable-iprint",
-                "--nopyc",
-                "--nopyo",
-                "--disable-python",
-                "--disable-symbol-versions",
-                "--without-json",
-                "--without-libarchive",
-                "--without-regedit",
-                "--without-lttng",
-                "--without-gpgme",
-                "--disable-cephfs",
-                "--disable-glusterfs",
-                "--without-syslog",
-                "--without-quotas",
-                "--bundled-libraries=ALL",
-                "--with-static-modules=!vfs_snapper,ALL",
-                "--nonshared-binary=smbtorture,smbd/smbd,client/smbclient",
-                "--builtin-libraries=!smbclient,!smbd_base,!smbstatus,ALL",
-                "--host=\(platform.host(arch: arch))",
-                "--prefix=\(thinDir(platform: platform, arch: arch).path)",
-            ]
+        var arg = [
+            "--without-cluster-support",
+            "--disable-rpath",
+            "--without-ldap",
+            "--without-pam",
+            "--enable-fhs",
+            "--without-winbind",
+            "--without-ads",
+            "--disable-avahi",
+            "--disable-cups",
+            "--without-gettext",
+            "--without-ad-dc",
+            "--without-acl-support",
+            "--without-utmp",
+            "--disable-iprint",
+            "--nopyc",
+            "--nopyo",
+            "--disable-python",
+            "--disable-symbol-versions",
+            "--without-json",
+            "--without-libarchive",
+            "--without-regedit",
+            "--without-lttng",
+            "--without-gpgme",
+            "--disable-cephfs",
+            "--disable-glusterfs",
+            "--without-syslog",
+            "--without-quotas",
+            "--bundled-libraries=ALL",
+            "--with-static-modules=!vfs_snapper,ALL",
+            "--nonshared-binary=smbtorture,smbd/smbd,client/smbclient",
+            "--builtin-libraries=!smbclient,!smbd_base,!smbstatus,ALL",
+            "--host=\(platform.host(arch: arch))",
+            "--prefix=\(thinDir(platform: platform, arch: arch).path)",
+        ]
         arg.append("--cross-compile")
         arg.append("--cross-answers=cross-answers.txt")
         return arg
@@ -94,7 +94,7 @@ class BuildReadline: BaseBuild {
     }
 
     // readline 只是在编译的时候需要用到。外面不需要用到
-    override func frameworks() throws -> [String] {
+    func frameworks() throws -> [String] {
         []
     }
 
@@ -138,7 +138,7 @@ class BuildNettle: BaseBuild {
         super.init(library: .nettle)
     }
 
-    override func flagsDependencelibrarys() -> [Library] {
+    func flagsDependencelibrarys() -> [Library] {
         [.gmp]
     }
 
@@ -158,7 +158,7 @@ class BuildNettle: BaseBuild {
         ]
     }
 
-    override func frameworks() throws -> [String] {
+    func frameworks() throws -> [String] {
         [library.rawValue, "hogweed"]
     }
 }
@@ -186,7 +186,7 @@ class BuildGnutls: BaseBuild {
         super.init(library: .gnutls)
     }
 
-    override func flagsDependencelibrarys() -> [Library] {
+    func flagsDependencelibrarys() -> [Library] {
         [.gmp, .nettle]
     }
 

@@ -1,11 +1,16 @@
-// swift-tools-version:5.9
+// swift-tools-version:6.0
 import PackageDescription
 
 let package = Package(
     name: "FFmpegKit",
     defaultLocalization: "en",
-    platforms: [.macOS(.v10_15), .macCatalyst(.v14), .iOS(.v13), .tvOS(.v13),
-                .visionOS(.v1)],
+    platforms: [
+        .macOS(.v10_15),
+        .macCatalyst(.v14),
+        .iOS(.v13),
+        .tvOS(.v13),
+        .visionOS(.v1)
+    ],
     products: [
         .library(
             name: "FFmpegKit",

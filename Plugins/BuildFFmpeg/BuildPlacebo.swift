@@ -34,52 +34,53 @@ class BuildVulkan: BaseBuild {
         }
     }
 
-    override func buildALL() throws {
-        var arguments = platforms().map {
-            "--\($0.name)"
+    @MainActor func buildALL() async throws {
+      var arguments = platforms().map {
+        "--\($0.name)"
+      }
+      if !FileManager.default.fileExists(atPath: (directoryURL + "External/build/Release").path) {
+        try Utility.launch(path: (directoryURL + "fetchDependencies").path, arguments: arguments, currentDirectoryURL: directoryURL)
+      }
+      arguments = platforms().map(\.name)
+      let notRecompile = await MainActor.run { BaseBuild.notRecompile }
+      if !FileManager.default.fileExists(atPath: (directoryURL + "Package/Release/MoltenVK/static/MoltenVK.xcframework").path) || !notRecompile {
+        try Utility.launch(path: "/usr/bin/make", arguments: arguments, currentDirectoryURL: directoryURL)
+      }
+      try? FileManager.default.removeItem(at: URL.currentDirectory() + "../Sources/MoltenVK.xcframework")
+      try? FileManager.default.copyItem(at: directoryURL + "Package/Release/MoltenVK/static/MoltenVK.xcframework", to: URL.currentDirectory() + "../Sources/MoltenVK.xcframework")
+      for platform in platforms() {
+        var frameworks = ["CoreFoundation", "CoreGraphics", "Foundation", "IOSurface", "Metal", "QuartzCore"]
+        if platform == .macos {
+          frameworks.append("Cocoa")
+        } else {
+          frameworks.append("UIKit")
         }
-        if !FileManager.default.fileExists(atPath: (directoryURL + "External/build/Release").path) {
-            try Utility.launch(path: (directoryURL + "fetchDependencies").path, arguments: arguments, currentDirectoryURL: directoryURL)
+        if !(platform == .tvos || platform == .tvsimulator) {
+          frameworks.append("IOKit")
         }
-        arguments = platforms().map(\.name)
-        if !FileManager.default.fileExists(atPath: (directoryURL + "Package/Release/MoltenVK/static/MoltenVK.xcframework").path) || !BaseBuild.notRecompile {
-            try Utility.launch(path: "/usr/bin/make", arguments: arguments, currentDirectoryURL: directoryURL)
-        }
-        try? FileManager.default.removeItem(at: URL.currentDirectory() + "../Sources/MoltenVK.xcframework")
-        try? FileManager.default.copyItem(at: directoryURL + "Package/Release/MoltenVK/static/MoltenVK.xcframework", to: URL.currentDirectory() + "../Sources/MoltenVK.xcframework")
-        for platform in platforms() {
-            var frameworks = ["CoreFoundation", "CoreGraphics", "Foundation", "IOSurface", "Metal", "QuartzCore"]
-            if platform == .macos {
-                frameworks.append("Cocoa")
-            } else {
-                frameworks.append("UIKit")
-            }
-            if !(platform == .tvos || platform == .tvsimulator) {
-                frameworks.append("IOKit")
-            }
-            let libframework = frameworks.map {
-                "-framework \($0)"
-            }.joined(separator: " ")
-            for arch in platform.architectures {
-                let prefix = thinDir(platform: platform, arch: arch) + "lib/pkgconfig"
-                try? FileManager.default.removeItem(at: prefix)
-                try? FileManager.default.createDirectory(at: prefix, withIntermediateDirectories: true, attributes: nil)
-                let vulkanPC = prefix + "vulkan.pc"
+        let libframework = frameworks.map {
+          "-framework \($0)"
+        }.joined(separator: " ")
+        for arch in platform.architectures {
+          let prefix = thinDir(platform: platform, arch: arch) + "lib/pkgconfig"
+          try? FileManager.default.removeItem(at: prefix)
+          try? FileManager.default.createDirectory(at: prefix, withIntermediateDirectories: true, attributes: nil)
+          let vulkanPC = prefix + "vulkan.pc"
 
-                let content = """
-                prefix=\((directoryURL + "Package/Release/MoltenVK").path)
-                includedir=${prefix}/include
-                libdir=${prefix}/static/MoltenVK.xcframework/\(platform.frameworkName)
+          let content = """
+          prefix=\((directoryURL + "Package/Release/MoltenVK").path)
+          includedir=${prefix}/include
+          libdir=${prefix}/static/MoltenVK.xcframework/\(platform.frameworkName)
 
-                Name: Vulkan-Loader
-                Description: Vulkan Loader
-                Version: 1.2
-                Libs: -L${libdir} -lMoltenVK \(libframework)
-                Cflags: -I${includedir}
-                """
-                FileManager.default.createFile(atPath: vulkanPC.path, contents: content.data(using: .utf8), attributes: nil)
-            }
+          Name: Vulkan-Loader
+          Description: Vulkan Loader
+          Version: 1.2
+          Libs: -L${libdir} -lMoltenVK \(libframework)
+          Cflags: -I${includedir}
+          """
+          FileManager.default.createFile(atPath: vulkanPC.path, contents: content.data(using: .utf8), attributes: nil)
         }
+      }
     }
 }
 
@@ -139,22 +140,22 @@ class BuildShaderc: BaseBuild {
         var path = directoryURL + "third_party/spirv-tools/tools/reduce/reduce.cpp"
         if let data = FileManager.default.contents(atPath: path.path), var str = String(data: data, encoding: .utf8) {
             str = str.replacingOccurrences(of: """
-              int res = std::system(nullptr);
-              return res != 0;
-            """, with: """
-              FILE* fp = popen(nullptr, "r");
-              return fp == NULL;
-            """)
+int res = std::system(nullptr);
+return res != 0;
+""", with: """
+FILE* fp = popen(nullptr, "r");
+return fp == NULL;
+""")
             str = str.replacingOccurrences(of: """
-              int status = std::system(command.c_str());
-            """, with: """
-              FILE* fp = popen(command.c_str(), "r");
-            """)
+int status = std::system(command.c_str());
+""", with: """
+FILE* fp = popen(command.c_str(), "r");
+""")
             str = str.replacingOccurrences(of: """
-              return status == 0;
-            """, with: """
-              return fp != NULL;
-            """)
+return status == 0;
+""", with: """
+return fp != NULL;
+""")
             try! str.write(toFile: path.path, atomically: true, encoding: .utf8)
         }
         path = directoryURL + "third_party/spirv-tools/tools/fuzz/fuzz.cpp"
@@ -180,7 +181,7 @@ class BuildShaderc: BaseBuild {
         }
     }
 
-    override func frameworks() throws -> [String] {
+    func frameworks() throws -> [String] {
         ["libshaderc_combined"]
     }
 
@@ -207,7 +208,7 @@ class BuildDav1d: BaseBuild {
         }
     }
 
-    override func arguments(platform _: PlatformType, arch _: ArchType) -> [String] {
+      override func arguments(platform _: PlatformType, arch _: ArchType) -> [String] {
         ["-Denable_asm=true", "-Denable_tools=false", "-Denable_examples=false", "-Denable_tests=false"]
     }
 }

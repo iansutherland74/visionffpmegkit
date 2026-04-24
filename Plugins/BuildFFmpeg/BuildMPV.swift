@@ -29,11 +29,11 @@ class BuildMPV: BaseBuild {
         }
     }
 
-    override func flagsDependencelibrarys() -> [Library] {
+    func flagsDependencelibrarys() -> [Library] {
         [.gmp, .libsmbclient]
     }
 
-    override func arguments(platform: PlatformType, arch: ArchType) -> [String] {
+    @MainActor func argumentsVisionOS(platform: PlatformType, arch: ArchType) -> [String] {
         var array = [
             "-Dlibmpv=true",
             "-Dgl=enabled",

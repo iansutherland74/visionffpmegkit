@@ -27,11 +27,11 @@ class BuildFFMPEG: BaseBuild {
         }
     }
 
-    override func flagsDependencelibrarys() -> [Library] {
+    func flagsDependencelibrarys() -> [Library] {
         [.gmp, .nettle, .gnutls, .libsmbclient]
     }
 
-    override func frameworks() throws -> [String] {
+    func frameworks() throws -> [String] {
         var frameworks: [String] = []
         if let platform = platforms().first {
             if let arch = platform.architectures.first {
@@ -162,90 +162,21 @@ class BuildFFMPEG: BaseBuild {
         }
     }
 
-    override func arguments(platform: PlatformType, arch: ArchType) -> [String] {
+    func argumentsAsync(platform: PlatformType, arch: ArchType) async -> [String] {
         var arguments = [
             "--prefix=\(thinDir(platform: platform, arch: arch).path)",
         ]
         arguments += ffmpegConfiguers
         arguments += Build.ffmpegConfiguers
         arguments.append("--arch=\(arch.cpuFamily)")
-        if platform == .android {
-            arguments.append("--target-os=android")
-            // 这些参数apple不加也可以编译通过，android一定要加
-            arguments.append("--cc=\(platform.cc)")
-            arguments.append("--cxx=\(platform.cc)++")
-//            arguments.append("--cross-prefix=\(platform.host(arch: arch))-")
-//            arguments.append("--sysroot=\(platform.isysroot)")
-        } else {
-            arguments.append("--target-os=darwin")
-            arguments.append("--enable-libxml2")
-        }
-        // arguments.append(arch.cpu())
-        /**
-         aacpsdsp.o), building for Mac Catalyst, but linking in object file built for
-         x86_64 binaries are built without ASM support, since ASM for x86_64 is actually x86 and that confuses `xcodebuild -create-xcframework` https://stackoverflow.com/questions/58796267/building-for-macos-but-linking-in-object-file-built-for-free-standing/59103419#59103419
-         */
-        if platform == .maccatalyst || arch == .x86_64 {
-            arguments.append("--disable-neon")
-            arguments.append("--disable-asm")
-        } else {
-            arguments.append("--enable-neon")
-            arguments.append("--enable-asm")
-        }
-        if ![.watchsimulator, .watchos, .android].contains(platform) {
-            arguments.append("--enable-videotoolbox")
-            arguments.append("--enable-audiotoolbox")
-            arguments.append("--enable-filter=yadif_videotoolbox")
-            arguments.append("--enable-filter=scale_vt")
-            arguments.append("--enable-filter=transpose_vt")
-        } else {
-            arguments.append("--enable-encoder=h264_videotoolbox")
-            arguments.append("--enable-encoder=hevc_videotoolbox")
-            arguments.append("--enable-encoder=prores_videotoolbox")
-        }
-        if platform == .macos, arch.executable {
-            arguments.append("--enable-ffplay")
-            arguments.append("--enable-sdl2")
-            arguments.append("--enable-decoder=rawvideo")
-            arguments.append("--enable-filter=color")
-            arguments.append("--enable-filter=lut")
-            arguments.append("--enable-filter=testsrc")
-            // debug
-            arguments.append("--enable-debug")
-            arguments.append("--enable-debug=3")
-            arguments.append("--disable-stripping")
-        } else {
-            arguments.append("--disable-programs")
-        }
-        if platform == .macos {
-            arguments.append("--enable-outdev=audiotoolbox")
-        }
-        if !([PlatformType.tvos, .tvsimulator, .xros, .xrsimulator].contains(platform)) {
-            // tvos17才支持AVCaptureDeviceInput
-//            'defaultDeviceWithMediaType:' is unavailable: not available on visionOS
-            arguments.append("--enable-indev=avfoundation")
-        }
-        //        if platform == .isimulator || platform == .tvsimulator {
-        //            arguments.append("--assert-level=1")
-        //        }
-        for library in Library.allCases {
-            let path = URL.currentDirectory + [library.rawValue, platform.rawValue, "thin", arch.rawValue]
-            if FileManager.default.fileExists(atPath: path.path), library.isFFmpegDependentLibrary {
-                arguments.append("--enable-\(library.rawValue)")
-                if library == .libsrt || library == .libsmbclient {
-                    arguments.append("--enable-protocol=\(library.rawValue)")
-                } else if library == .libdav1d {
-                    arguments.append("--enable-decoder=\(library.rawValue)")
-                } else if library == .libass {
-                    arguments.append("--enable-filter=ass")
-                    arguments.append("--enable-filter=subtitles")
-                } else if library == .libzvbi {
-                    arguments.append("--enable-decoder=libzvbi_teletext")
-                } else if library == .libplacebo {
-                    arguments.append("--enable-filter=libplacebo")
-                }
-            }
-        }
+        arguments.append("--target-os=darwin")
+        arguments.append("--enable-libxml2")
+        // Only visionOS-specific arguments
+        arguments.append("--enable-videotoolbox")
+        arguments.append("--enable-audiotoolbox")
+        arguments.append("--enable-filter=yadif_videotoolbox")
+        arguments.append("--enable-filter=scale_vt")
+        arguments.append("--enable-filter=transpose_vt")
         return arguments
     }
 

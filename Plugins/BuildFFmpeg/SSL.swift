@@ -12,7 +12,7 @@ class BuildOpenSSL: BaseBuild {
         super.init(library: .openssl)
     }
 
-    override func frameworks() throws -> [String] {
+    func frameworks() throws -> [String] {
         ["libssl", "libcrypto"]
     }
 

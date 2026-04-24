@@ -272,7 +272,7 @@ static void sub2video_update(InputFilterPriv *ifp, int64_t heartbeat_pts,
                              const AVSubtitle *sub)
 {
     AVFrame *frame = ifp->sub2video.frame;
-    int8_t *dst;
+    uint8_t *dst;
     int     dst_linesize;
     int num_rects, i;
     int64_t pts, end_pts;
@@ -298,10 +298,10 @@ static void sub2video_update(InputFilterPriv *ifp, int64_t heartbeat_pts,
                "Impossible to get a blank canvas.\n");
         return;
     }
-    dst          = frame->data    [0];
+    dst          = (uint8_t *)frame->data[0];
     dst_linesize = frame->linesize[0];
     for (i = 0; i < num_rects; i++)
-        sub2video_copy_rect(dst, dst_linesize, frame->width, frame->height, sub->rects[i]);
+        sub2video_copy_rect((uint8_t *)dst, dst_linesize, frame->width, frame->height, sub->rects[i]);
     sub2video_push_ref(ifp, pts);
     ifp->sub2video.end_pts = end_pts;
     ifp->sub2video.initialize = 0;
@@ -738,6 +738,13 @@ int ofilter_bind_ost(OutputFilter *ofilter, OutputStream *ost)
         }
         if (ost->enc_ctx->sample_rate) {
             ofp->sample_rate = ost->enc_ctx->sample_rate;
+    case AVMEDIA_TYPE_UNKNOWN:
+    case AVMEDIA_TYPE_DATA:
+    case AVMEDIA_TYPE_SUBTITLE:
+    case AVMEDIA_TYPE_ATTACHMENT:
+    case AVMEDIA_TYPE_NB:
+        // No action needed, but handled to silence warnings
+        break;
         } else {
             ofp->sample_rates = c->supported_samplerates;
         }
@@ -907,12 +914,12 @@ int fg_create(FilterGraph **pfg, char *graph_desc)
         InputFilter *const ifilter = ifilter_alloc(fg);
         InputFilterPriv       *ifp = ifp_from_ifilter(ifilter);
 
-        ifp->linklabel = cur->name;
+        ifp->linklabel = (uint8_t *)cur->name;
         cur->name      = NULL;
 
         ifp->type      = avfilter_pad_get_type(cur->filter_ctx->input_pads,
                                                cur->pad_idx);
-        ifilter->name  = describe_filter_link(fg, cur, 1);
+        ifilter->name  = (uint8_t *)describe_filter_link(fg, cur, 1);
         if (!ifilter->name) {
             ret = AVERROR(ENOMEM);
             goto fail;
@@ -925,12 +932,12 @@ int fg_create(FilterGraph **pfg, char *graph_desc)
         if (!ofilter)
             goto fail;
 
-        ofilter->linklabel = cur->name;
+        ofilter->linklabel = (uint8_t *)cur->name;
         cur->name          = NULL;
 
         ofilter->type      = avfilter_pad_get_type(cur->filter_ctx->output_pads,
                                                    cur->pad_idx);
-        ofilter->name      = describe_filter_link(fg, cur, 0);
+        ofilter->name      = (uint8_t *)describe_filter_link(fg, cur, 0);
         if (!ofilter->name) {
             ret = AVERROR(ENOMEM);
             goto fail;
@@ -1013,7 +1020,7 @@ static int init_input_filter(FilterGraph *fg, InputFilter *ifilter)
         AVFormatContext *s;
         AVStream       *st = NULL;
         char *p;
-        int file_idx = strtol(ifp->linklabel, &p, 0);
+        int file_idx = strtol((const char *)ifp->linklabel, &p, 0);
 
         if (file_idx < 0 || file_idx >= nb_input_files) {
             av_log(fg, AV_LOG_FATAL, "Invalid file index %d in filtergraph description %s.\n",
@@ -2371,6 +2378,13 @@ int ifilter_send_frame(InputFilter *ifilter, AVFrame *frame, int keep_reference)
         need_reinit |= ifp->width  != frame->width ||
                        ifp->height != frame->height;
         break;
+    case AVMEDIA_TYPE_UNKNOWN:
+    case AVMEDIA_TYPE_DATA:
+    case AVMEDIA_TYPE_SUBTITLE:
+    case AVMEDIA_TYPE_ATTACHMENT:
+    case AVMEDIA_TYPE_NB:
+        // No action needed, but handled to silence warnings
+        break;
     }
 
     if (!ifp->ist->reinit_filters && fg->graph)
@@ -2380,7 +2394,7 @@ int ifilter_send_frame(InputFilter *ifilter, AVFrame *frame, int keep_reference)
         (ifp->hw_frames_ctx && ifp->hw_frames_ctx->data != frame->hw_frames_ctx->data))
         need_reinit = 1;
 
-    if (sd = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX)) {
+    if ((sd = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX))) {
         if (!ifp->displaymatrix_present ||
             memcmp(sd->data, ifp->displaymatrix, sizeof(ifp->displaymatrix)))
             need_reinit = 1;
