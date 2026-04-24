@@ -1,0 +1,2 @@
+*.xcframework/**/Libavcodec filter=lfs diff=lfs merge=lfs -text
+*.xcframework/**/libsmbclient filter=lfs diff=lfs merge=lfs -text
